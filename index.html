@@ -70,6 +70,30 @@ footer{text-align:center;color:#5B6E78;font-size:14px;margin-top:26px}
 .result .who{font-size:18px;font-weight:700;margin-bottom:6px}
 .result .snap{margin-top:10px;font-size:15px;color:#5b6e78}
 [hidden]{display:none!important}
+
+.q{position:relative}
+@keyframes missPulse{0%,100%{box-shadow:0 0 0 0 rgba(240,140,0,0)}50%{box-shadow:0 0 0 7px rgba(240,140,0,.35)}}
+.q.miss{border-color:#F08C00;background:#FFF9EF;animation:missPulse 1.1s ease-in-out 4}
+.q.miss::before{content:"⚠ Chưa làm";position:absolute;top:-13px;right:14px;background:#F08C00;color:#fff;font-weight:800;font-size:13px;padding:2px 11px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+@keyframes flashQ{0%,100%{background:#FFF9EF}50%{background:#FFE2B3}}
+.q.flash{animation:flashQ .55s ease-in-out 3}
+@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.shake{animation:shake .45s ease-in-out 2}
+.ov{position:fixed;inset:0;background:rgba(20,35,45,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;animation:fadeIn .2s ease-out}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes popIn{0%{transform:scale(.7);opacity:0}70%{transform:scale(1.04)}100%{transform:scale(1);opacity:1}}
+.modal{background:#fff;border-radius:22px;max-width:520px;width:100%;padding:22px 20px 18px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.25);animation:popIn .35s ease-out;max-height:88vh;overflow:auto}
+.modal .ic{font-size:46px;line-height:1}
+.modal h3{margin:8px 0 6px;font-size:22px;color:#B45F00}
+.modal p{margin:6px 0;font-size:16px}
+.modal .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0 6px}
+.modal .chips button{border:2px solid #F08C00;background:#FFF4E2;color:#B45F00;font-weight:800;font-size:16px;min-width:46px;padding:6px 10px;border-radius:12px}
+.modal .chips button:hover{background:#F08C00;color:#fff}
+.modal .acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.modal .acts .btn{font-size:16px;padding:10px 20px}
+.b-go{background:#F08C00;color:#fff}
+.b-close{background:#E3EEF1;color:#17606E}
+.stat.left{border-color:#F08C00;color:#B45F00}
 </style>
 </head>
 <body>
@@ -173,23 +197,49 @@ function reveal(no, j){
 function stats(){
   const done = Object.keys(picked).length;
   $("done").textContent = done;
+  const st = $("done").parentNode; st.classList.toggle("left", done < 50 && document.querySelector(".q.miss") !== null);
   $("pb").style.width = (done / 50 * 100) + "%";
 }
 function fmt(x){ return (x).toFixed(1).replace(".", ",").replace(",0", ""); }
+function goQ(n){
+  const e = $("q"+n); if (!e) return;
+  e.scrollIntoView({behavior:"smooth", block:"center"});
+  setTimeout(() => { e.classList.remove("flash"); void e.offsetWidth; e.classList.add("flash"); }, 350);
+}
+function showModal(body, acts, onClose){
+  const old = document.querySelector(".ov"); if (old) old.remove();
+  const ov = document.createElement("div");
+  ov.className = "ov";
+  ov.innerHTML = '<div class="modal" role="dialog" aria-modal="true">'+body+'<div class="acts">'+acts+'</div></div>';
+  const close = () => { ov.remove(); if (onClose) onClose(); };
+  ov.addEventListener("click", e => {
+    if (e.target === ov || e.target.hasAttribute("data-close")){ close(); return; }
+    const g = e.target.closest("[data-go]");
+    if (g){ ov.remove(); goQ(+g.dataset.go); }
+  });
+  document.body.appendChild(ov);
+  const f = ov.querySelector(".acts .btn"); if (f) f.focus();
+}
 function submit(){
   if (submitted){ $("result").scrollIntoView({behavior:"smooth"}); return; }
   const nm = $("sname"), cl = $("sclass");
   nm.classList.toggle("need", !nm.value.trim()); cl.classList.toggle("need", !cl.value.trim());
   if (!nm.value.trim() || !cl.value.trim()){
-    alert("Em hãy ghi đầy đủ họ tên và lớp trước khi nộp bài nhé.");
-    (nm.value.trim() ? cl : nm).focus(); window.scrollTo({top:0, behavior:"smooth"}); return;
+    window.scrollTo({top:0, behavior:"smooth"});
+    [nm, cl].filter(x => !x.value.trim()).forEach(x => { x.classList.remove("shake"); void x.offsetWidth; x.classList.add("shake"); });
+    showModal('<div class="ic">✍️</div><h3>Em chưa ghi '+(!nm.value.trim() && !cl.value.trim() ? 'họ tên và lớp' : !nm.value.trim() ? 'họ tên' : 'lớp')+'</h3><p>Em hãy ghi đầy đủ <b>họ tên</b> và <b>lớp</b> ở đầu trang rồi bấm Nộp bài lại nhé.</p>',
+      '<button type="button" class="btn b-go" data-close>OK, em ghi ngay</button>', () => (nm.value.trim() ? cl : nm).focus());
+    return;
   }
   const done = Object.keys(picked).length;
   if (done < 50){
     const miss = V.filter(v => !(v.no in picked)).map(v => v.no);
-    alert("Em còn " + (50 - done) + " câu chưa làm (câu " + miss.slice(0, 12).join(", ") + (miss.length > 12 ? ", …" : "") + ").\nEm cần làm đủ 50 câu rồi mới nộp bài được nhé.");
-    miss.forEach(n => $("q"+n).classList.add("miss"));
-    $("q"+miss[0]).scrollIntoView({behavior:"smooth", block:"center"}); return;
+    document.querySelectorAll(".q.miss").forEach(e => e.classList.remove("miss"));
+    miss.forEach(n => { const e = $("q"+n); void e.offsetWidth; e.classList.add("miss"); });
+    ["submit1","submit2"].forEach(id => { const b = $(id); b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); });
+    showModal('<div class="ic">⚠️</div><h3>Em còn '+miss.length+' câu chưa làm!</h3><p>Em cần làm đủ <b>50 câu</b> rồi mới nộp bài được. Bấm vào số câu để đến câu đó:</p><div class="chips">'+miss.map(n => '<button type="button" data-go="'+n+'">'+n+'</button>').join("")+'</div><p style="font-size:14px;color:#5b6e78">Các câu chưa làm có viền cam và nhãn “⚠ Chưa làm”.</p>',
+      '<button type="button" class="btn b-go" data-go="'+miss[0]+'">Làm tiếp câu '+miss[0]+' →</button><button type="button" class="btn b-close" data-close>Đóng</button>');
+    return;
   }
   submitted = true;
   nm.readOnly = cl.readOnly = true;
@@ -225,6 +275,7 @@ function resetAll(){
   el.addEventListener("input", () => { el.classList.remove("need"); try { localStorage.setItem("ck1_" + id, el.value); } catch(e){} });
 });
 $("reset").onclick = resetAll;
+document.addEventListener("keydown", e => { if (e.key === "Escape"){ const o = document.querySelector(".ov"); if (o) o.remove(); } });
 $("submit1").onclick = submit;
 $("submit2").onclick = submit;
 newMade(parseInt(new URLSearchParams(location.search).get("made"), 10));
