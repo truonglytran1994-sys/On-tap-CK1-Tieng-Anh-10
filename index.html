@@ -94,6 +94,19 @@ footer{text-align:center;color:#5B6E78;font-size:14px;margin-top:26px}
 .b-go{background:#F08C00;color:#fff}
 .b-close{background:#E3EEF1;color:#17606E}
 .stat.left{border-color:#F08C00;color:#B45F00}
+
+.stat.cheat{background:#FDECEC;border-color:#D32F2F;color:#B71C1C}.stat.cheat b{color:#B71C1C}
+@keyframes alarm{0%,100%{box-shadow:0 0 0 0 rgba(211,47,47,.0)}50%{box-shadow:0 0 0 10px rgba(211,47,47,.35)}}
+.modal.warn{border:4px solid #D32F2F;animation:popIn .35s ease-out,alarm 1s ease-in-out .35s 3}
+.modal.warn h3{color:#C62828}
+.ov.red{background:rgba(120,10,10,.55)}
+@keyframes redFlash{0%{opacity:0}30%{opacity:.5}100%{opacity:0}}
+.redflash{position:fixed;inset:0;background:#E53935;pointer-events:none;z-index:49;animation:redFlash .9s ease-out forwards}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#B71C1C;color:#fff;font-weight:700;padding:10px 18px;border-radius:999px;z-index:60;box-shadow:0 6px 18px rgba(0,0,0,.25);animation:fadeIn .2s ease-out;font-size:15px;max-width:92vw;text-align:center}
+#exam,.passage{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.result .cheatline{margin-top:8px;font-weight:800;border-radius:12px;padding:8px 12px;display:inline-block}
+.result .cheatline.bad{background:#FDECEC;color:#B71C1C;border:2px solid #D32F2F}
+.result .cheatline.good{background:#E7F6EC;color:#1F8A4C;border:2px solid #1F8A4C}
 </style>
 </head>
 <body>
@@ -112,12 +125,13 @@ footer{text-align:center;color:#5B6E78;font-size:14px;margin-top:26px}
   <span class="stat">Mã đề: <b id="made2">---</b></span>
   <span class="stat">Đã làm: <b id="done">0</b>/50</span>
     <div class="pbar"><i id="pb"></i></div>
+  <span class="stat cheat" id="stC" hidden>🚨 Rời trang: <b id="cheatN">0</b></span>
   <span class="stat" id="stR" hidden>Đúng: <b id="right">0</b></span>
   <span class="stat" id="stS" hidden>Điểm: <b id="score">0</b>/10</span>
   <button type="button" class="btn b-sub" id="submit1">📤 Nộp bài</button>
   <button type="button" class="btn b-rst" id="reset">↻ Làm đề mới</button>
 </div>
-<div class="how"><b>Cách làm:</b> ghi <b>họ tên</b> và <b>lớp</b> ở ô phía trên. Bấm vào đáp án em chọn. Em có thể đổi đáp án bao nhiêu lần cũng được. Làm đủ <b>50 câu</b> rồi bấm <b>📤 Nộp bài</b> (ở thanh trên cùng hoặc cuối trang). Sau khi nộp, trang mới hiện đáp án đúng, lời giải thích và điểm của em. Mỗi lần mở trang, câu hỏi và vị trí đáp án được trộn thành một mã đề mới.</div>
+<div class="how"><b>Cách làm:</b> ghi <b>họ tên</b> và <b>lớp</b> ở ô phía trên. Bấm vào đáp án em chọn. Em có thể đổi đáp án bao nhiêu lần cũng được. Làm đủ <b>50 câu</b> rồi bấm <b>📤 Nộp bài</b> (ở thanh trên cùng hoặc cuối trang). Sau khi nộp, trang mới hiện đáp án đúng, lời giải thích và điểm của em. Mỗi lần mở trang, câu hỏi và vị trí đáp án được trộn thành một mã đề mới.<br>🚨 <b>Lưu ý:</b> trong lúc làm bài, nếu em chuyển sang tab hoặc ứng dụng khác, trang sẽ ghi lại số lần rời trang và hiện trong kết quả gửi thầy cô. Không sao chép đề.</div>
 <div id="exam"></div>
 <div class="submitwrap" id="subwrap"><button type="button" class="btn b-sub" id="submit2">📤 Nộp bài</button></div>
 <div class="result" id="result" hidden></div>
@@ -253,6 +267,7 @@ function submit(){
   const r = $("result");
   r.innerHTML = '<div class="who">'+esc(nm.value.trim())+' · Lớp '+esc(cl.value.trim())+' · Mã đề '+MADE+'</div><div class="big">'+sc+' / 10 điểm</div><div>'+right+' / 50 câu đúng · '+msg+'</div>' +
     (wrong.length ? '<div style="margin-top:10px;font-weight:700">Câu cần xem lại (bấm để đến câu đó):</div><div class="wl">'+wrong.map(n => '<a href="#q'+n+'">'+n+'</a>').join("")+'</div>' : '') +
+    (CHEAT > 0 ? '<div class="cheatline bad">🚨 Rời trang khi làm bài: '+CHEAT+' lần</div>' : '<div class="cheatline good">✓ Không rời trang lần nào khi làm bài</div>') +
     '<div class="snap">📸 Em chụp màn hình phần kết quả này để nộp cho thầy cô nhé.</div>' +
     '<div style="margin-top:14px"><button type="button" class="btn b-rst" onclick="resetAll()">↻ Làm đề mới</button></div>';
   r.hidden = false;
@@ -260,9 +275,10 @@ function submit(){
 }
 function resetAll(){
   const n = Object.keys(picked).length;
-  if (n && !confirm(submitted ? "Làm một mã đề mới? Kết quả bài này sẽ bị xóa (em nhớ chụp màn hình trước nhé)." : "Xóa hết các câu đã chọn và làm một mã đề mới?")) return;
+  if (n && !askOK(submitted ? "Làm một mã đề mới? Kết quả bài này sẽ bị xóa (em nhớ chụp màn hình trước nhé)." : "Xóa hết các câu đã chọn và làm một mã đề mới?")) return;
   for (const k in picked) delete picked[k];
   submitted = false;
+  CHEAT = 0; $("cheatN").textContent = 0; $("stC").hidden = true;
   $("sname").readOnly = $("sclass").readOnly = false;
   $("stR").hidden = $("stS").hidden = true;
   $("submit1").hidden = false; $("subwrap").hidden = false;
@@ -274,6 +290,31 @@ function resetAll(){
   try { el.value = localStorage.getItem("ck1_" + id) || ""; } catch(e){}
   el.addEventListener("input", () => { el.classList.remove("need"); try { localStorage.setItem("ck1_" + id, el.value); } catch(e){} });
 });
+
+/* ---------- chống gian lận ---------- */
+let CHEAT = 0, away = false, blurTimer = null, suppress = false;
+function askOK(msg){ suppress = true; const r = confirm(msg); setTimeout(() => { suppress = false; }, 300); return r; }
+function toast(t){ const o = document.querySelector(".toast"); if (o) o.remove(); const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2200); }
+function leave(){
+  if (submitted || suppress || away) return;
+  away = true; CHEAT++;
+  $("cheatN").textContent = CHEAT; $("stC").hidden = false;
+}
+function back(){
+  if (!away) return;
+  away = false;
+  const f = document.createElement("div"); f.className = "redflash"; document.body.appendChild(f); setTimeout(() => f.remove(), 1000);
+  showModal('<div class="ic">🚨</div><h3>Cảnh báo gian lận!</h3><p>Em vừa <b>rời khỏi trang làm bài</b> (chuyển tab hoặc mở ứng dụng khác).</p><p style="font-size:20px;font-weight:800;color:#C62828">Số lần rời trang: '+CHEAT+'</p><p>Số lần này sẽ hiện trong <b>kết quả gửi thầy cô</b>. Em hãy tự làm bài và ở lại trang cho đến khi nộp bài nhé.</p>',
+    '<button type="button" class="btn b-sub" data-close>Em đã hiểu, làm tiếp</button>');
+  const m = document.querySelector(".modal"); if (m) m.classList.add("warn");
+  const o = document.querySelector(".ov"); if (o) o.classList.add("red");
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) leave(); else back(); });
+window.addEventListener("blur", () => { if (submitted || suppress) return; clearTimeout(blurTimer); blurTimer = setTimeout(() => { if (!document.hasFocus()) leave(); }, 1200); });
+window.addEventListener("focus", () => { clearTimeout(blurTimer); if (!document.hidden) back(); });
+["copy","cut"].forEach(ev => document.addEventListener(ev, e => { if (e.target.closest && e.target.closest("input")) return; if (!submitted){ e.preventDefault(); toast("🚫 Không được sao chép đề trong lúc làm bài!"); } }));
+document.addEventListener("contextmenu", e => { if (!submitted && !(e.target.closest && e.target.closest("input"))){ e.preventDefault(); toast("🚫 Không dùng chuột phải trong lúc làm bài!"); } });
+document.addEventListener("keydown", e => { if (!submitted && (e.ctrlKey || e.metaKey) && ["c","x","p","s","u"].includes(e.key.toLowerCase()) && !(e.target.closest && e.target.closest("input"))){ e.preventDefault(); toast("🚫 Phím tắt này bị khóa trong lúc làm bài!"); } });
 $("reset").onclick = resetAll;
 document.addEventListener("keydown", e => { if (e.key === "Escape"){ const o = document.querySelector(".ov"); if (o) o.remove(); } });
 $("submit1").onclick = submit;
